@@ -181,7 +181,7 @@ struct ContentView: View {
                     }
                 } else if logoStyle == "appicon" {
                     let color: Color = (iconStroke != "no") ? (iconStroke == "white" ? .white : .black) : .clear
-                    Image(nsImage: dataModel.appIcon)
+                    Image(nsImage: model.appIcon)
                         .interpolation(.high)
                         .resizable()
                         .scaledToFit()

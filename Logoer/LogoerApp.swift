@@ -39,11 +39,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     @AppStorage("maskInterval") var maskInterval = 5
     let th = DispatchQueue.global(qos: .background)
     let NC = NSWorkspace.shared.notificationCenter
+    private var displayRefresh: DispatchWorkItem?
     
     func applicationDidFinishLaunching(_ notification: Notification) {
         th.async {
             while true {
-                Thread.sleep(forTimeInterval: TimeInterval(self.maskInterval))
+                Thread.sleep(forTimeInterval: TimeInterval(max(1, self.maskInterval)))
                 DispatchQueue.main.async {
                     if !maskLock { refeshMask() } else { maskLock = false }
                 }
@@ -52,7 +53,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         th.async {
             while true {
                 Thread.sleep(forTimeInterval: 0.5)
-                DispatchQueue.main.async { getFullScreens() }
+                DispatchQueue.main.async {
+                    getFullScreens()
+                }
             }
         }
         th.async {
@@ -66,7 +69,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         if #available(macOS 15, *) { aboveSequoia = true }
         refeshMask()
         createLogo()
-        CGDisplayRegisterReconfigurationCallback(displayReconfigurationCallback, nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(onScreenParametersChanged), name: NSApplication.didChangeScreenParametersNotification, object: nil)
         NC.addObserver(self, selector: #selector(onDisplayWake), name: NSWorkspace.screensDidWakeNotification, object: nil)
         NC.addObserver(self, selector: #selector(didActivateApplication(_:)), name: NSWorkspace.didActivateApplicationNotification, object: nil)
         tips(id: "logoer.first-start.note", text: "When Logoer is running, you can run it again to bring up the settings panel.")
@@ -74,8 +77,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
     
     func applicationWillTerminate(_ aNotification: Notification) {
-        CGDisplayRemoveReconfigurationCallback(displayReconfigurationCallback, nil)
-        NSWorkspace.shared.notificationCenter.removeObserver(self, name: NSWorkspace.didActivateApplicationNotification, object: nil)
+        displayRefresh?.cancel()
+        NotificationCenter.default.removeObserver(self)
+        NC.removeObserver(self)
     }
     
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
@@ -94,14 +98,21 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
     
-    @objc func onDisplayWake() { print("Display WakeUp"); createLogo() }
+    @objc func onScreenParametersChanged() {
+        // Wait for AppKit to finish updating the display layout, and coalesce bursts.
+        displayRefresh?.cancel()
+        let refresh = DispatchWorkItem { repairLogoPositions() }
+        displayRefresh = refresh
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: refresh)
+    }
+
+    @objc func onDisplayWake() { print("Display WakeUp"); onScreenParametersChanged() }
     
     @objc func didActivateApplication(_ notification: Notification) {
         if logoStyle == "appicon",
            let userInfo = notification.userInfo,
            let app = userInfo[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication {
             dataModel.appIcon = getIcon(app: app)
-            createLogo()
         }
     }
 }
@@ -120,9 +131,22 @@ func getIcon(app: NSRunningApplication?) -> NSImage {
     return NSImage.appiconBack
 }
 
-func displayReconfigurationCallback(display: CGDirectDisplayID, flags: CGDisplayChangeSummaryFlags, userInfo: UnsafeMutableRawPointer?) {
-    print("Display Re-Configuration: \(flags)")
-    createLogo()
+func repairLogoPositions() {
+    precondition(Thread.isMainThread)
+    let screens = NSScreen.screens
+    // A transient empty display list must not destroy the current overlays.
+    guard !screens.isEmpty else { return }
+    let windows = NSApp.windows.compactMap { $0 as? LogoWindow }
+    let displayIDs = Set(screens.compactMap { $0.displayID })
+    if windows.count != screens.count || Set(windows.compactMap { $0.targetDisplayID }) != displayIDs {
+        createLogo()
+        return
+    }
+    for window in windows {
+        if let screen = screens.first(where: { $0.displayID == window.targetDisplayID }) {
+            window.restorePlacement(on: screen)
+        }
+    }
 }
 
 func refeshMask() {
@@ -130,9 +154,9 @@ func refeshMask() {
     if !maskMode { return }
     var masks = [maskImage]()
     let screens = NSScreen.screens
-    for index in screens.indices {
-        let screen = screens[index]
-        let origin = getOrigin(of: screen, in: screens)
+    guard let primary = screens.first else { return }
+    for (index, screen) in screens.enumerated() {
+        let origin = windowServerFrame(screen.frame, primaryFrame: primary.frame).origin
         let maskURL = getMaskURL(index: index)
         _ = process(path: "/usr/sbin/screencapture", arguments: ["-x", "-R", "\(origin.x),\(origin.y),4,4", maskURL.path])
         if let image = NSImage(contentsOf: maskURL) { masks.append(maskImage(url: maskURL, image: image)) }
@@ -141,21 +165,21 @@ func refeshMask() {
 }
 
 func createLogo(noCache: Bool = false) {
-    @AppStorage("logoStyle") var logoStyle = "rainbow"
+    precondition(Thread.isMainThread)
     print("refesh logo at: \(Date())")
-    for w in NSApp.windows.filter({ $0.title == "logo" }) { w.close() }
+    let screens = NSScreen.screens
+    guard !screens.isEmpty else { return }
+    for window in NSApp.windows.compactMap({ $0 as? LogoWindow }) { window.close() }
     
     if noCache {
         SDImageCache.shared.clearMemory()
         SDImageCache.shared.clearDisk()
     }
     
-    let screens = NSScreen.screens
     for index in screens.indices {
         let screen = screens[index]
         let maskURL = getMaskURL(index: index)
-        let appleMenuBarHeight = screen.frame.height - screen.visibleFrame.height - (screen.visibleFrame.origin.y - screen.frame.origin.y) - 1
-        let logo = NSWindow(contentRect: NSRect(x:0, y: 0, width: 24, height: 24), styleMask: [.fullSizeContentView], backing: .buffered, defer: false)
+        let logo = LogoWindow(screen: screen)
         logo.contentView = NSHostingView(rootView: ContentView(model: dataModel, screen: screen, maskURL: maskURL))
         logo.title = "logo".local
         logo.isOpaque = false
@@ -167,24 +191,25 @@ func createLogo(noCache: Bool = false) {
         logo.backgroundColor = .clear
         logo.collectionBehavior = [.canJoinAllSpaces, .transient]
         //if pinOnScreen { logo.collectionBehavior = [.canJoinAllSpaces, .transient] }
-        logo.setFrameOrigin(NSPoint(x: 15 + screen.frame.minX, y: screen.frame.minY + screen.frame.height - appleMenuBarHeight/2 - 12))
         logo.orderFront(nil)
     }
 }
 
 func getFullScreens() {
-    var screenList = [NSRect]()
-    if let windows = CGWindowListCopyWindowInfo([.excludeDesktopElements, .optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] {
-        for window in windows {
-            if getOwner(window) == "SystemUIServer" { continue }
-            if let level = window[kCGWindowLayer as String] as? Int { if level != 0 { continue } }
-            if let bounds = window[kCGWindowBounds as String] as? [String: CGFloat] {
-                let windowRect = CGRect(x: bounds["X"] ?? 0, y: bounds["Y"] ?? 0, width: bounds["Width"] ?? 0, height: bounds["Height"] ?? 0)
-                for screen in NSScreen.screens {
-                    if windowRect.equalTo(screen.frame) { screenList.append(screen.frame) }
-                }
-            }
-        }
+    let screens = NSScreen.screens
+    guard let primary = screens.first,
+          let windows = CGWindowListCopyWindowInfo([.excludeDesktopElements, .optionOnScreenOnly],
+                                                   kCGNullWindowID) as? [[String: Any]] else { return }
+    let bounds = windows.compactMap { window -> CGRect? in
+        guard window[kCGWindowLayer as String] as? Int == 0,
+              let rect = window[kCGWindowBounds as String] as? [String: Any],
+              getOwner(window) != "SystemUIServer" else { return nil }
+        return CGRect(dictionaryRepresentation: rect as CFDictionary)
+    }
+    // Publish each display once, in display order, regardless of window stacking.
+    let screenList = screens.compactMap { screen -> NSRect? in
+        let frame = windowServerFrame(screen.frame, primaryFrame: primary.frame)
+        return bounds.contains(frame) ? screen.frame : nil
     }
     if screenList != dataModel.fullScreens {
         if screenList.count < dataModel.fullScreens.count {
@@ -208,21 +233,6 @@ func getOwner(_ w: [String: Any]) -> String {
         }
     }
     return name
-}
-
-func getOrigin(of screen: NSScreen, in screens: [NSScreen]) -> NSPoint {
-    if !screen.isMainScreen {
-        if let mainScreen = screens.first(where: { $0.isMainScreen }) {
-            let fullScreenRect = screens.reduce(NSRect.zero) { (result, screen) -> NSRect in result.union(screen.frame) }
-            let screenFrame = screen.frame
-            let mainScreenFrame = mainScreen.frame
-            let originOffset = fullScreenRect.size.height
-            let convertedMainOrigin = CGPoint(x: mainScreenFrame.origin.x, y: originOffset - mainScreenFrame.origin.y - mainScreenFrame.size.height)
-            let convertedOrigin = CGPoint(x: screenFrame.origin.x, y: originOffset - screenFrame.origin.y - screenFrame.size.height)
-            return NSPoint(x: convertedOrigin.x, y: convertedOrigin.y - convertedMainOrigin.y)
-        }
-    }
-    return NSPoint(x: 0, y: 0)
 }
 
 func getMaskURL(index: Int) -> URL {
@@ -301,10 +311,6 @@ extension NSScreen {
     }
     var displayID: CGDirectDisplayID? {
         return deviceDescription[NSDeviceDescriptionKey(rawValue: "NSScreenNumber")] as? CGDirectDisplayID
-    }
-    var isMainScreen: Bool {
-        guard let id = self.displayID else { return false }
-        return (CGDisplayIsMain(id) == 1)
     }
 }
 

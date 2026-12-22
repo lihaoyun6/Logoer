@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		AA1022000000000000000001 /* LogoWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1022000000000000000002 /* LogoWindow.swift */; };
 		182AC4BD2C49611000CF1790 /* LogoerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 182AC4BC2C49611000CF1790 /* LogoerApp.swift */; };
 		182AC4BF2C49611000CF1790 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 182AC4BE2C49611000CF1790 /* ContentView.swift */; };
 		182AC4C12C49611100CF1790 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 182AC4C02C49611100CF1790 /* Assets.xcassets */; };
@@ -38,6 +39,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		AA1022000000000000000002 /* LogoWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogoWindow.swift; sourceTree = "<group>"; };
 		182AC4B92C49611000CF1790 /* Logoer.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Logoer.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		182AC4BC2C49611000CF1790 /* LogoerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogoerApp.swift; sourceTree = "<group>"; };
 		182AC4BE2C49611000CF1790 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
@@ -100,6 +102,7 @@
 			children = (
 				182AC4E92C499CC400CF1790 /* Info.plist */,
 				182AC4BC2C49611000CF1790 /* LogoerApp.swift */,
+				AA1022000000000000000002 /* LogoWindow.swift */,
 				182AC4BE2C49611000CF1790 /* ContentView.swift */,
 				182AC4CB2C497F6F00CF1790 /* SettingsView.swift */,
 				18FF01382C4A89F70020A3EC /* InternalBattery.swift */,
@@ -247,6 +250,7 @@
 				182AC4BF2C49611000CF1790 /* ContentView.swift in Sources */,
 				182AC4EB2C499D5100CF1790 /* Sparkle.swift in Sources */,
 				182AC4BD2C49611000CF1790 /* LogoerApp.swift in Sources */,
+				AA1022000000000000000001 /* LogoWindow.swift in Sources */,
 				18E77B942C5E9913008E1326 /* InfoButton.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -400,7 +404,7 @@
 				CODE_SIGN_ENTITLEMENTS = Logoer/Logoer.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 022;
+				CURRENT_PROJECT_VERSION = 023;
 				DEVELOPMENT_ASSET_PATHS = "\"Logoer/Preview Content\"";
 				DEVELOPMENT_TEAM = L4T783637F;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -414,7 +418,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 11.0;
-				MARKETING_VERSION = 0.2.2;
+				MARKETING_VERSION = 0.2.3;
 				PRODUCT_BUNDLE_IDENTIFIER = com.lihaoyun6.Logoer;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -430,7 +434,7 @@
 				CODE_SIGN_ENTITLEMENTS = Logoer/Logoer.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 022;
+				CURRENT_PROJECT_VERSION = 023;
 				DEVELOPMENT_ASSET_PATHS = "\"Logoer/Preview Content\"";
 				DEVELOPMENT_TEAM = L4T783637F;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -444,7 +448,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 11.0;
-				MARKETING_VERSION = 0.2.2;
+				MARKETING_VERSION = 0.2.3;
 				PRODUCT_BUNDLE_IDENTIFIER = com.lihaoyun6.Logoer;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
