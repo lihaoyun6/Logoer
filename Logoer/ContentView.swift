@@ -32,12 +32,13 @@ struct ContentView: View {
     @AppStorage("userImage") var userImage: URL = URL(fileURLWithPath: "/")
     @ObservedObject var model: DataModel
     var screen: NSScreen!
-    var maskURL: URL!
+    var maskURL: URL?
     
     var body: some View {
         ZStack {
             //Color.clear
-            if let image = model.masks.first(where: { $0.url == maskURL })?.image, maskMode  {
+            if maskMode, let maskURL,
+               let image = model.masks.first(where: { $0.url == maskURL })?.image {
                 Image(nsImage: image)
                     .resizable()
                     .scaledToFill()

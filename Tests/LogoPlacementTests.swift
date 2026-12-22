@@ -2,7 +2,31 @@ import AppKit
 
 @main
 struct LogoPlacementTests {
+    private static func testDisplayMaskBindings() {
+        // Simulate the overlay windows retaining their original mask URLs while a new primary screen
+        // reverses the order in which the sampler publishes distinguishable display masks.
+        let maskDirectory = URL(fileURLWithPath: "/tmp/logoer-test-masks", isDirectory: true)
+        let originalOrder: [CGDirectDisplayID] = [42, 84]
+        let originalMaskURLs = originalOrder.compactMap { displayMaskURL(displayID: $0, in: maskDirectory) }
+        precondition(originalMaskURLs.count == 2)
+        let samples: [CGDirectDisplayID: String] = [42: "light menu bar", 84: "dark menu bar"]
+        for order in [originalOrder, Array(originalOrder.reversed())] {
+            var captured: [URL: String] = [:]
+            for id in order {
+                if let url = displayMaskURL(displayID: id, in: maskDirectory) { captured[url] = samples[id] }
+            }
+            precondition(originalMaskURLs.map { captured[$0] } == originalOrder.map { samples[$0] },
+                         "Existing overlays must keep their original display's mask after the primary display changes")
+        }
+        precondition(displayMaskURL(displayID: nil, in: maskDirectory) == nil,
+                     "An unknown display identity must not borrow another display's mask")
+        print("PASS: display mask bindings survive primary-screen reorder")
+    }
+
     static func main() {
+        testDisplayMaskBindings()
+        if CommandLine.arguments.contains("--mask-only") { return }
+
         _ = NSApplication.shared
         NSApp.setActivationPolicy(.accessory)
         guard let screen = NSScreen.screens.first else { fatalError("A display is required") }

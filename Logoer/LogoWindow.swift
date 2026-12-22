@@ -8,6 +8,13 @@ func windowServerFrame(_ frame: NSRect, primaryFrame: NSRect) -> CGRect {
            width: frame.width, height: frame.height)
 }
 
+// Changing the primary screen can reorder NSScreen.screens while overlay windows stay alive.
+// Bind each mask to the same display identity as its overlay, never to its position in that list.
+func displayMaskURL(displayID: CGDirectDisplayID?, in directory: URL) -> URL? {
+    guard let displayID else { return nil }
+    return directory.appendingPathComponent("mask-display-\(displayID).png")
+}
+
 /// An overlay belongs to a display even if the system moves it onto another one.
 final class LogoWindow: NSWindow, NSWindowDelegate {
     let targetDisplayID: CGDirectDisplayID?

@@ -155,9 +155,9 @@ func refeshMask() {
     var masks = [maskImage]()
     let screens = NSScreen.screens
     guard let primary = screens.first else { return }
-    for (index, screen) in screens.enumerated() {
+    for screen in screens {
+        guard let maskURL = getMaskURL(for: screen) else { continue }
         let origin = windowServerFrame(screen.frame, primaryFrame: primary.frame).origin
-        let maskURL = getMaskURL(index: index)
         _ = process(path: "/usr/sbin/screencapture", arguments: ["-x", "-R", "\(origin.x),\(origin.y),4,4", maskURL.path])
         if let image = NSImage(contentsOf: maskURL) { masks.append(maskImage(url: maskURL, image: image)) }
     }
@@ -176,9 +176,8 @@ func createLogo(noCache: Bool = false) {
         SDImageCache.shared.clearDisk()
     }
     
-    for index in screens.indices {
-        let screen = screens[index]
-        let maskURL = getMaskURL(index: index)
+    for screen in screens {
+        let maskURL = getMaskURL(for: screen)
         let logo = LogoWindow(screen: screen)
         logo.contentView = NSHostingView(rootView: ContentView(model: dataModel, screen: screen, maskURL: maskURL))
         logo.title = "logo".local
@@ -235,8 +234,9 @@ func getOwner(_ w: [String: Any]) -> String {
     return name
 }
 
-func getMaskURL(index: Int) -> URL {
-    return FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!.appendingPathComponent("mask\(index).png")
+private func getMaskURL(for screen: NSScreen) -> URL? {
+    guard let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return nil }
+    return displayMaskURL(displayID: screen.displayID, in: directory)
 }
 
 func tips(id: String, text: String) {
